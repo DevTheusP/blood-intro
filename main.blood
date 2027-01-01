@@ -1,0 +1,26 @@
+namespace intro
+
+type Percent = u8 where self <= 100
+
+fn status(p: Percent) -> str {
+    if p == 100 { "pronto" } else { "em andamento" }
+}
+
+fn title(name: str, fallback: str) -> view str {
+    if name.len() == 0 { fallback } else { name }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let name = "Relatório"
+    let label = title(name, "Sem título")
+    let state = status(100)
+    std.sys.Stdio.write_out("${label}: ${state}\n")?
+}
+
+test "complete" {
+    assert status(100) == "pronto"
+}
+
+test "empty title" {
+    assert title("", "Sem título") == "Sem título"
+}
