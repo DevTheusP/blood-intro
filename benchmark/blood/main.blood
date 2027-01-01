@@ -1,0 +1,96 @@
+namespace suite
+
+fn mandel() -> str {
+    let out = ""
+    for row in 0..800 {
+        let cy = row.to_f64() / 400.0 - 1.0
+        let sum = 0u64
+        for col in 0..1200 {
+            let cx = col.to_f64() / 400.0 - 2.0
+            let x = 0.0f64
+            let y = 0.0f64
+            for k in 0..384 {
+                if x*x + y*y > 4.0 { break }
+                let nx = x*x - y*y + cx
+                y = 2.0*x*y + cy
+                x = nx
+                sum += col + 1
+            }
+        }
+        out.push("$sum\n")
+    }
+    out
+}
+
+@derive(Copy)
+struct Body { x: f64, y: f64, vx: f64, vy: f64 }
+
+fn bodies() -> str {
+    let ps = Vec.with_capacity<Body>(1024)
+    for i in 0..1024 {
+        ps.push(Body { x: (i % 32).to_f64(), y: (i / 32).to_f64(), vx: 0.0, vy: 0.0 })
+    }
+    for step in 0..64 {
+        for i in 0..1024 {
+            let x = ps[i].x
+            let y = ps[i].y
+            let ax = 0.0f64
+            let ay = 0.0f64
+            for j in 0..1024 {
+                let dx = ps[j].x - x
+                let dy = ps[j].y - y
+                let r = dx*dx + dy*dy + 0.01
+                let f = 1.0 / (r * std.f64.sqrt(r))
+                ax += dx*f
+                ay += dy*f
+            }
+            ps[i].vx += ax*0.01
+            ps[i].vy += ay*0.01
+        }
+        for i in 0..1024 {
+            let vx = ps[i].vx
+            let vy = ps[i].vy
+            ps[i].x += vx*0.01
+            ps[i].y += vy*0.01
+        }
+    }
+    let out = ""
+    for p in ps {
+        out.push("${p.x.to_bits()} ${p.y.to_bits()} ${p.vx.to_bits()} ${p.vy.to_bits()}\n")
+    }
+    out
+}
+
+// Input is generated canonical NDJSON, not arbitrary JSON.
+fn filter(data: [u8]) -> str {
+    let count = 0u64
+    let total = 0u64
+    let id = 0u64
+    let n = 0u64
+    for b in data {
+        if b >= 48 && b <= 57 {
+            n = n*10 + (b.to_u64() - 48)
+        } else if b == 44 {
+            id = n
+            n = 0
+        } else if b == 10 {
+            if n >= 900000 {
+                total += id + n
+                count += 1
+            }
+            n = 0
+        }
+    }
+    "$count $total\n"
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let args = std.os.args()
+    let result = match args[0] {
+        "mandel" => mandel()
+        "bodies" => bodies()
+        "json" => filter(std.sys.Fs.read_regular_bounded("data.ndjson", 200000000)?)
+        _ => "unknown\n"
+    }
+    std.sys.Stdio.write_out(result)?
+}
